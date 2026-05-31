@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Peta Peluang Kemitraan Wilayah - GETT LIFE</title>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+    <style>
+        body { margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #e5e5e5;}
+        #map { height: 100vh; width: 100%; }
+        
+        /* Desain Legend Penjualan */
+        .info-legend {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 15px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+            line-height: 24px;
+            color: #2c3e50;
+        }
+        .info-legend h4 { 
+            margin: 0 0 12px 0; font-size: 14px; text-transform: uppercase; 
+            letter-spacing: 0.5px; border-bottom: 2px solid #eee; padding-bottom: 8px;
+            font-weight: 800; color: #1abc9c;
+        }
+        .legend-item { display: flex; align-items: center; margin-bottom: 8px; font-size: 12px; font-weight: bold;}
+        .square-legend { 
+            width: 16px; height: 16px; display: inline-block; 
+            margin-right: 12px; border: 1px solid #bdc3c7; border-radius: 4px;
+        }
+        
+        .custom-tooltip {
+            background: white; border: none; border-radius: 6px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2); padding: 12px 16px; color: #333;
+        }
+        .popup-title { 
+            font-size: 14px; font-weight: 800; margin-bottom: 6px; 
+            border-bottom: 1px solid #ecf0f1; padding-bottom: 6px; text-transform: uppercase;
+        }
+        .popup-desc { font-size: 12px; color: #555; line-height: 1.4; }
+    </style>
+</head>
+<body>
+
+    <div id="map"></div>
+
+    <script>
+        var map = L.map('map').setView([-2.5489, 118.0149], 5);
+
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            maxZoom: 18,
+            attribution: '© GETT LIFE Franchise'
+        }).addTo(map);
+
+        // KETERANGAN COPYWRITING UNTUK BIAYA FRANCHISE
+        var descPusat = "❌ Area Sudah Terisi<br><b style='color:#e74c3c;'>GETT LIFE / VENDOR AKTIF</b>";
+        var descPadat = "✅ Biaya Franchise: Rp 2 Juta<br><b style='color:#2ecc71;'>Buka Peluang Vendor!</b>";
+        var descMenengah = "✅ Biaya Franchise: Rp 1 Juta<br><b style='color:#3498db;'>Buka Peluang Vendor!</b>";
+
+        // ==========================================
+        // DATA KOTA DAN POTENSI (REVISI FINAL)
+        // ==========================================
+        var cities = [
+            // --- ZONA PUSAT (MERAH - HANYA DI PULAU JAWA) ---
+            { name: "Kota Jakarta Pusat", lat: -6.1805, lng: 106.8284, type: "pusat", desc: descPusat },
+            { name: "Kota Jakarta Selatan", lat: -6.2615, lng: 106.8106, type: "pusat", desc: descPusat },
+            { name: "Kota Jakarta Barat", lat: -6.1683, lng: 106.7588, type: "pusat", desc: descPusat },
+            { name: "Kota Jakarta Timur", lat: -6.2250, lng: 106.9004, type: "pusat", desc: descPusat },
+            { name: "Kota Jakarta Utara", lat: -6.1214, lng: 106.8906, type: "pusat", desc: descPusat },
+            { name: "Kota Bandung", lat: -6.9175, lng: 107.6191, type: "pusat", desc: descPusat },
+            { name: "Kota Tangerang", lat: -6.1783, lng: 106.6319, type: "pusat", desc: descPusat },
+            { name: "Kota Semarang", lat: -6.9932, lng: 110.4203, type: "pusat", desc: descPusat },
+            { name: "Kota Yogyakarta", lat: -7.7956, lng: 110.3695, type: "pusat", desc: descPusat },
+            { name: "Kota Surabaya", lat: -7.2504, lng: 112.7688, type: "pusat", desc: descPusat },
+
+            // --- ZONA PADAT (HIJAU - JAWA DAN LUAR JAWA) ---
+            // Jawa
+            { name: "Kota Tangerang Selatan", lat: -6.2886, lng: 106.7179, type: "padat", desc: descPadat },
+            { name: "Kota Bekasi", lat: -6.2383, lng: 106.9756, type: "padat", desc: descPadat },
+            { name: "Kota Bogor", lat: -6.5971, lng: 106.7932, type: "padat", desc: descPadat },
+            { name: "Kota Cimahi", lat: -6.8732, lng: 107.5422, type: "padat", desc: descPadat },
+            { name: "Kota Depok", lat: -6.4025, lng: 106.7942, type: "padat", desc: descPadat },
+            { name: "Kota Surakarta (Solo)", lat: -7.5666, lng: 110.8247, type: "padat", desc: descPadat },
+            { name: "Kota Malang", lat: -7.9839, lng: 112.6214, type: "padat", desc: descPadat },
+            // Luar Jawa
+            { name: "Kota Denpasar", lat: -8.6500, lng: 115.2167, type: "padat", desc: descPadat },
+            { name: "Kota Medan", lat: 3.5952, lng: 98.6722, type: "padat", desc: descPadat },
+            { name: "Kota Padang", lat: -0.9471, lng: 100.4172, type: "padat", desc: descPadat },
+            { name: "Kota Pekanbaru", lat: 0.5071, lng: 101.4478, type: "padat", desc: descPadat },
+            { name: "Kota Batam", lat: 1.0828, lng: 104.0305, type: "padat", desc: descPadat },
+            { name: "Kota Palembang", lat: -2.9909, lng: 104.7566, type: "padat", desc: descPadat },
+            { name: "Kota Bandar Lampung", lat: -5.4500, lng: 105.2667, type: "padat", desc: descPadat },
+            { name: "Kota Mataram", lat: -8.5833, lng: 116.1167, type: "padat", desc: descPadat },
+            { name: "Kota Pontianak", lat: -0.0263, lng: 109.3425, type: "padat", desc: descPadat },
+            { name: "Kota Banjarmasin", lat: -3.3167, lng: 114.5901, type: "padat", desc: descPadat },
+            { name: "Kota Balikpapan", lat: -1.2379, lng: 116.8529, type: "padat", desc: descPadat },
+            { name: "Kota Samarinda", lat: -0.5022, lng: 117.1536, type: "padat", desc: descPadat },
+            { name: "Kota Makassar", lat: -5.1477, lng: 119.4327, type: "padat", desc: descPadat },
+            { name: "Kota Manado", lat: 1.4822, lng: 124.8489, type: "padat", desc: descPadat },
+
+            // --- ZONA MENENGAH (BIRU - JAWA DAN LUAR JAWA) ---
+            // Jawa
+            { name: "Kota Cilegon", lat: -6.0150, lng: 106.0525, type: "menengah", desc: descMenengah },
+            { name: "Kota Serang", lat: -6.1200, lng: 106.1502, type: "menengah", desc: descMenengah },
+            { name: "Kota Banjar", lat: -7.3712, lng: 108.5369, type: "menengah", desc: descMenengah },
+            { name: "Kota Cirebon", lat: -6.7320, lng: 108.5523, type: "menengah", desc: descMenengah },
+            { name: "Kota Sukabumi", lat: -6.9237, lng: 106.9287, type: "menengah", desc: descMenengah },
+            { name: "Kota Tasikmalaya", lat: -7.3195, lng: 108.2023, type: "menengah", desc: descMenengah },
+            { name: "Kota Magelang", lat: -7.4797, lng: 110.2177, type: "menengah", desc: descMenengah },
+            { name: "Kota Pekalongan", lat: -6.8898, lng: 109.6746, type: "menengah", desc: descMenengah },
+            { name: "Kota Salatiga", lat: -7.3305, lng: 110.5084, type: "menengah", desc: descMenengah },
+            { name: "Kota Tegal", lat: -6.8797, lng: 109.1256, type: "menengah", desc: descMenengah },
+            { name: "Kota Batu", lat: -7.8730, lng: 112.5273, type: "menengah", desc: descMenengah },
+            { name: "Kota Blitar", lat: -8.0983, lng: 112.1681, type: "menengah", desc: descMenengah },
+            { name: "Kota Kediri", lat: -7.8188, lng: 112.0117, type: "menengah", desc: descMenengah },
+            { name: "Kota Madiun", lat: -7.6298, lng: 111.5239, type: "menengah", desc: descMenengah },
+            { name: "Kota Mojokerto", lat: -7.4725, lng: 112.4338, type: "menengah", desc: descMenengah },
+            { name: "Kota Pasuruan", lat: -7.6453, lng: 112.9075, type: "menengah", desc: descMenengah },
+            { name: "Kota Probolinggo", lat: -7.7569, lng: 113.2158, type: "menengah", desc: descMenengah },
+            // Luar Jawa
+            { name: "Kota Banda Aceh", lat: 5.5483, lng: 95.3238, type: "menengah", desc: descMenengah },
+            { name: "Kota Langsa", lat: 4.4760, lng: 97.9524, type: "menengah", desc: descMenengah },
+            { name: "Kota Lhokseumawe", lat: 5.1801, lng: 97.1419, type: "menengah", desc: descMenengah },
+            { name: "Kota Sabang", lat: 5.8906, lng: 95.3197, type: "menengah", desc: descMenengah },
+            { name: "Kota Subulussalam", lat: 2.6416, lng: 98.0051, type: "menengah", desc: descMenengah },
+            { name: "Kota Binjai", lat: 3.6019, lng: 98.4841, type: "menengah", desc: descMenengah },
+            { name: "Kota Gunungsitoli", lat: 1.2828, lng: 97.7126, type: "menengah", desc: descMenengah },
+            { name: "Kota Padangsidimpuan", lat: 1.3671, lng: 99.2736, type: "menengah", desc: descMenengah },
+            { name: "Kota Pematangsiantar", lat: 2.9559, lng: 99.0664, type: "menengah", desc: descMenengah },
+            { name: "Kota Sibolga", lat: 1.7378, lng: 98.7842, type: "menengah", desc: descMenengah },
+            { name: "Kota Tanjungbalai", lat: 2.9641, lng: 99.8009, type: "menengah", desc: descMenengah },
+            { name: "Kota Tebing Tinggi", lat: 3.3276, lng: 99.1627, type: "menengah", desc: descMenengah },
+            { name: "Kota Bukittinggi", lat: -0.3051, lng: 100.3692, type: "menengah", desc: descMenengah },
+            { name: "Kota Padang Panjang", lat: -0.4633, lng: 100.4024, type: "menengah", desc: descMenengah },
+            { name: "Kota Pariaman", lat: -0.6276, lng: 100.1172, type: "menengah", desc: descMenengah },
+            { name: "Kota Payakumbuh", lat: -0.2223, lng: 100.6322, type: "menengah", desc: descMenengah },
+            { name: "Kota Sawahlunto", lat: -0.6826, lng: 100.7744, type: "menengah", desc: descMenengah },
+            { name: "Kota Solok", lat: -0.7997, lng: 100.6631, type: "menengah", desc: descMenengah },
+            { name: "Kota Dumai", lat: 1.6743, lng: 101.4501, type: "menengah", desc: descMenengah },
+            { name: "Kota Tanjungpinang", lat: 0.9167, lng: 104.4500, type: "menengah", desc: descMenengah },
+            { name: "Kota Jambi", lat: -1.6101, lng: 103.6131, type: "menengah", desc: descMenengah },
+            { name: "Kota Sungai Penuh", lat: -2.0631, lng: 101.3853, type: "menengah", desc: descMenengah },
+            { name: "Kota Bengkulu", lat: -3.7928, lng: 102.2601, type: "menengah", desc: descMenengah },
+            { name: "Kota Lubuklinggau", lat: -3.2987, lng: 102.8631, type: "menengah", desc: descMenengah },
+            { name: "Kota Pagar Alam", lat: -4.0152, lng: 103.2678, type: "menengah", desc: descMenengah },
+            { name: "Kota Prabumulih", lat: -3.4328, lng: 104.2235, type: "menengah", desc: descMenengah },
+            { name: "Kota Pangkalpinang", lat: -2.1333, lng: 106.1000, type: "menengah", desc: descMenengah },
+            { name: "Kota Metro", lat: -5.1167, lng: 105.3000, type: "menengah", desc: descMenengah },
+            { name: "Kota Bima", lat: -8.4632, lng: 118.7303, type: "menengah", desc: descMenengah },
+            { name: "Kota Kupang", lat: -10.1583, lng: 123.5833, type: "menengah", desc: descMenengah },
+            { name: "Kota Singkawang", lat: 0.9167, lng: 108.9833, type: "menengah", desc: descMenengah },
+            { name: "Kota Banjarbaru", lat: -3.4402, lng: 114.8300, type: "menengah", desc: descMenengah },
+            { name: "Kota Palangka Raya", lat: -2.2083, lng: 113.9167, type: "menengah", desc: descMenengah },
+            { name: "Kota Bontang", lat: 0.1328, lng: 117.4812, type: "menengah", desc: descMenengah },
+            { name: "Kota Tarakan", lat: 3.3051, lng: 117.6186, type: "menengah", desc: descMenengah },
+            { name: "Kota Gorontalo", lat: 0.5435, lng: 123.0568, type: "menengah", desc: descMenengah },
+            { name: "Kota Palopo", lat: -2.9982, lng: 120.1983, type: "menengah", desc: descMenengah },
+            { name: "Kota Parepare", lat: -4.0135, lng: 119.6256, type: "menengah", desc: descMenengah },
+            { name: "Kota Baubau", lat: -5.4628, lng: 122.6022, type: "menengah", desc: descMenengah },
+            { name: "Kota Kendari", lat: -3.9985, lng: 122.5127, type: "menengah", desc: descMenengah },
+            { name: "Kota Palu", lat: -0.9000, lng: 119.8667, type: "menengah", desc: descMenengah },
+            { name: "Kota Bitung", lat: 1.4452, lng: 125.1887, type: "menengah", desc: descMenengah },
+            { name: "Kota Kotamobagu", lat: 0.7380, lng: 124.3160, type: "menengah", desc: descMenengah },
+            { name: "Kota Tomohon", lat: 1.3225, lng: 124.8364, type: "menengah", desc: descMenengah },
+            { name: "Kota Ambon", lat: -3.6954, lng: 128.1814, type: "menengah", desc: descMenengah },
+            { name: "Kota Tual", lat: -5.6429, lng: 132.7483, type: "menengah", desc: descMenengah },
+            { name: "Kota Ternate", lat: 0.8037, lng: 127.3800, type: "menengah", desc: descMenengah },
+            { name: "Kota Tidore Kepulauan", lat: -0.6865, lng: 127.4294, type: "menengah", desc: descMenengah },
+            { name: "Kota Jayapura", lat: -2.5337, lng: 140.7181, type: "menengah", desc: descMenengah },
+            { name: "Kota Sorong", lat: -0.8763, lng: 131.2556, type: "menengah", desc: descMenengah }
+        ];
+
+        cities.forEach(function(city) {
+            var dotColor = (city.type === "pusat") ? "#e74c3c" : 
+                           (city.type === "padat") ? "#2ecc71" : "#3498db";
+
+            var marker = L.circleMarker([city.lat, city.lng], {
+                radius: 6, fillColor: dotColor, color: "#ffffff", weight: 2.5, fillOpacity: 1
+            }).addTo(map);
+            
+            var popupHTML = "<div class='popup-title'>" + city.name + "</div><div class='popup-desc'>" + city.desc + "</div>";
+            marker.bindPopup(popupHTML);
+        });
+
+        // ==========================================
+        // SINKRONISASI AREA KOTA GEOJSON
+        // ==========================================
+        var gettLifeGeoJsonTarget = {
+            // ZONA PUSAT (MERAH - KHUSUS JAWA)
+            "JAKARTA PUSAT": "pusat", "JAKARTA SELATAN": "pusat", "JAKARTA BARAT": "pusat",
+            "JAKARTA TIMUR": "pusat", "JAKARTA UTARA": "pusat", "KOTA BANDUNG": "pusat",
+            "KOTA TANGERANG": "pusat", "KOTA SEMARANG": "pusat", "KOTA YOGYAKARTA": "pusat",
+            "KOTA SURABAYA": "pusat",
+
+            // ZONA PADAT (HIJAU - 2 JUTA)
+            "KOTA TANGERANG SELATAN": "padat", "KOTA BEKASI": "padat", "KOTA BOGOR": "padat",
+            "KOTA CIMAHI": "padat", "KOTA DEPOK": "padat", "KOTA SURAKARTA": "padat", "KOTA MALANG": "padat",
+            "KOTA MEDAN": "padat", "KOTA PADANG": "padat", "KOTA PEKANBARU": "padat",
+            "KOTA BATAM": "padat", "KOTA PALEMBANG": "padat", "KOTA BANDAR LAMPUNG": "padat",
+            "KOTA MATARAM": "padat", "KOTA PONTIANAK": "padat", "KOTA BANJARMASIN": "padat",
+            "KOTA BALIKPAPAN": "padat", "KOTA SAMARINDA": "padat", "KOTA MAKASSAR": "padat",
+            "KOTA MANADO": "padat", "KOTA DENPASAR": "padat",
+
+            // ZONA MENENGAH (BIRU - 1 JUTA)
+            "KOTA CILEGON": "menengah", "KOTA SERANG": "menengah", "KOTA BANJAR": "menengah",
+            "KOTA CIREBON": "menengah", "KOTA SUKABUMI": "menengah", "KOTA TASIKMALAYA": "menengah",
+            "KOTA MAGELANG": "menengah", "KOTA PEKALONGAN": "menengah", "KOTA SALATIGA": "menengah",
+            "KOTA TEGAL": "menengah", "KOTA BATU": "menengah", "KOTA BLITAR": "menengah",
+            "KOTA KEDIRI": "menengah", "KOTA MADIUN": "menengah", "KOTA MOJOKERTO": "menengah",
+            "KOTA PASURUAN": "menengah", "KOTA PROBOLINGGO": "menengah",
+            
+            "KOTA BANDA ACEH": "menengah", "KOTA LANGSA": "menengah", "KOTA LHOKSEUMAWE": "menengah",
+            "KOTA SABANG": "menengah", "KOTA SUBULUSSALAM": "menengah", "KOTA BINJAI": "menengah",
+            "KOTA GUNUNGSITOLI": "menengah", "KOTA PADANGSIDIMPUAN": "menengah", "KOTA PEMATANGSIANTAR": "menengah",
+            "KOTA SIBOLGA": "menengah", "KOTA TANJUNGBALAI": "menengah", "KOTA TEBING TINGGI": "menengah",
+            "KOTA BUKITTINGGI": "menengah", "KOTA PADANG PANJANG": "menengah", "KOTA PARIAMAN": "menengah",
+            "KOTA PAYAKUMBUH": "menengah", "KOTA SAWAHLUNTO": "menengah", "KOTA SOLOK": "menengah",
+            "KOTA DUMAI": "menengah", "KOTA TANJUNGPINANG": "menengah", "KOTA JAMBI": "menengah",
+            "KOTA SUNGAI PENUH": "menengah", "KOTA BENGKULU": "menengah", "KOTA LUBUKLINGGAU": "menengah",
+            "KOTA PAGAR ALAM": "menengah", "KOTA PRABUMULIH": "menengah", "KOTA PANGKALPINANG": "menengah",
+            "KOTA METRO": "menengah", "KOTA BIMA": "menengah", "KOTA KUPANG": "menengah",
+            "KOTA SINGKAWANG": "menengah", "KOTA BANJARBARU": "menengah", "KOTA PALANGKA RAYA": "menengah",
+            "KOTA BONTANG": "menengah", "KOTA TARAKAN": "menengah", "KOTA GORONTALO": "menengah",
+            "KOTA PALOPO": "menengah", "KOTA PAREPARE": "menengah", "KOTA BAUBAU": "menengah",
+            "KOTA KENDARI": "menengah", "KOTA PALU": "menengah", "KOTA BITUNG": "menengah",
+            "KOTA KOTAMOBAGU": "menengah", "KOTA TOMOHON": "menengah", "KOTA TUAL": "menengah",
+            "KOTA TERNATE": "menengah", "KOTA TIDORE KEPULAUAN": "menengah", "KOTA JAYAPURA": "menengah",
+            "KOTA SORONG": "menengah"
+        };
+
+        var geoJsonUrl = 'https://raw.githubusercontent.com/ans-4175/peta-indonesia-geojson/master/kabupaten-kota.geojson';
+
+        fetch(geoJsonUrl)
+            .then(response => response.json())
+            .then(data => {
+                L.geoJSON(data, {
+                    style: function(feature) {
+                        var namaKotaGeoJSON = feature.properties.NAME_2 ? feature.properties.NAME_2.toUpperCase() : "";
+                        var cityType = gettLifeGeoJsonTarget[namaKotaGeoJSON];
+
+                        if (cityType) {
+                            var fillColor = (cityType === "pusat") ? "#e74c3c" : 
+                                            (cityType === "padat") ? "#2ecc71" : "#3498db";
+                            return { color: "#ffffff", weight: 1.5, fillColor: fillColor, fillOpacity: 0.6 };
+                        } else {
+                            return { color: "transparent", weight: 0, fillColor: "transparent", fillOpacity: 0 };
+                        }
+                    },
+                    onEachFeature: function(feature, layer) {
+                        var namaKotaGeoJSON = feature.properties.NAME_2 ? feature.properties.NAME_2.toUpperCase() : "";
+                        var cityType = gettLifeGeoJsonTarget[namaKotaGeoJSON];
+
+                        if (cityType) {
+                            var deskripsiKota = (cityType === "pusat") ? descPusat : 
+                                                (cityType === "padat") ? descPadat : descMenengah;
+                            
+                            var popupHTML = "<div class='popup-title'>" + namaKotaGeoJSON + "</div><div class='popup-desc'>" + deskripsiKota + "</div>";
+                            layer.bindTooltip(popupHTML, { sticky: true, className: 'custom-tooltip' });
+                            
+                            layer.on({
+                                mouseover: function(e) { e.target.setStyle({ fillOpacity: 0.85, weight: 2.5, color: '#2c3e50' }); },
+                                mouseout: function(e) { e.target.setStyle({ fillOpacity: 0.6, weight: 1.5, color: '#ffffff' }); }
+                            });
+                        }
+                    }
+                }).addTo(map);
+            });
+
+        // LEGEND (PENJELASAN UNTUK CALON VENDOR)
+        var legend = L.control({position: 'topright'});
+        legend.onAdd = function (map) {
+            var div = L.DomUtil.create('div', 'info-legend');
+            div.innerHTML = '<h4>Katalog Peluang Kemitraan</h4>' +
+                '<div class="legend-item"><span class="square-legend" style="background:#e74c3c; opacity:0.8;"></span> VENDOR AKTIF (Tidak Tersedia)</div>' +
+                '<div class="legend-item"><span class="square-legend" style="background:#2ecc71; opacity:0.8;"></span> KOTA PADAT (Franchise Rp 2 Juta)</div>' +
+                '<div class="legend-item"><span class="square-legend" style="background:#3498db; opacity:0.8;"></span> KOTA MENENGAH (Franchise Rp 1 Juta)</div>';
+            return div;
+        };
+        legend.addTo(map);
+
+    </script>
+</body>
+</html>
